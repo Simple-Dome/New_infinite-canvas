@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent as ReactChangeEvent, DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Group, Video } from "lucide-react";
+import { Download, Group, Video } from "lucide-react";
 import { saveAs } from "file-saver";
 import { useDownloadImage } from "@/hooks/use-download-image";
 import { useImageSaveStore } from "@/stores/use-image-save-store";
@@ -3491,7 +3491,12 @@ function InfiniteCanvasPage() {
                 {angleNode?.metadata?.content ? <CanvasNodeAngleDialog dataUrl={angleNode.metadata.content} open={Boolean(angleNode)} onClose={() => setAngleNodeId(null)} onConfirm={(params) => void generateAngleNode(angleNode!, params)} /> : null}
 
                 <Modal
-                    title={t("canvas.projectPage.imageDetails")}
+                    title={
+                        <div className="flex items-center gap-3 pr-6">
+                            <span>{t("canvas.projectPage.imageDetails")}</span>
+                            {previewNode ? <Button type="text" size="small" icon={<Download className="size-4" />} onClick={() => previewImageId ? downloadBatchImage(previewNode, previewImageId) : downloadNodeImage(previewNode)}>{t("canvas.nodeToolbar.downloadImage")}</Button> : null}
+                        </div>
+                    }
                     open={Boolean(previewContent)}
                     centered
                     onCancel={() => setPreviewNodeId(null)}

@@ -89,16 +89,23 @@ export function ensureImageSaved(image: ImageFileReference): Promise<UploadedIma
 }
 
 export async function readImageBlob(image: ImageFileReference) {
+    let source = image.dataUrl || image.url || "";
     if (image.storageKey) {
         const pending = pendingSaves.get(image.storageKey);
-        if (pending) await pending;
-        const blob = await getImageBlob(image.storageKey);
+        // 下载不依赖 IndexedDB 写入成功；后台保存失败后仍可读取原始文件。
+        if (pending) await pending.catch(() => undefined);
+        const blob = await getImageBlob(image.storageKey).catch(() => null);
         if (blob) return blob;
-        await ensureImageSaved(image);
-        const saved = await getImageBlob(image.storageKey);
-        if (saved) return saved;
+        if (!source || source.startsWith("blob:")) source = await sourceStore.getItem<string>(image.storageKey).catch(() => null) || source;
     }
-    return fetchImageBlob(image.dataUrl || image.url || "");
+    const blob = await fetchImageBlob(source);
+    const url = URL.createObjectURL(blob);
+    try {
+        if (!await loadImageMeta(url)) throw new Error(i18n.t("common.imageReadFailed"));
+        return blob;
+    } finally {
+        URL.revokeObjectURL(url);
+    }
 }
 
 async function storeImage(blob: Blob, options?: ImageReadOptions, storageKey = `image:${nanoid()}`, write = true): Promise<UploadedImage> {

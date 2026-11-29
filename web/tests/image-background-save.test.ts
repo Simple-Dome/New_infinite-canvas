@@ -10,6 +10,7 @@ const blobs = new Map<string, Blob>();
 let nextUrl = 0;
 let requests = 0;
 let failWrite = false;
+let failRead = false;
 let failDecode = false;
 let sourceKeysGate: Promise<void> | undefined;
 let respond: (url: string) => Promise<Response>;
@@ -35,7 +36,10 @@ localforage.createInstance = ((options: Parameters<typeof localforage.createInst
     const data = new Map<string, unknown>();
     databases.set(name, data);
     return {
-        getItem: async (key: string) => data.get(key) ?? null,
+        getItem: async (key: string) => {
+            if (failRead) throw new Error("Storage unavailable");
+            return data.get(key) ?? null;
+        },
         setItem: async (key: string, value: unknown) => {
             if (failWrite && name === "image_files") throw new Error("Quota exceeded");
             data.set(key, value);
@@ -59,6 +63,7 @@ type CanvasNodeData = import("../src/types/canvas").CanvasNodeData;
 beforeEach(() => {
     requests = 0;
     failWrite = false;
+    failRead = false;
     failDecode = false;
     sourceKeysGate = undefined;
     useImageSaveStore.setState({ tasks: {} });
@@ -103,6 +108,37 @@ test("a failed remote save remains retryable under the same file key", async () 
     respond = async () => new Response(new Blob(["recovered"], { type: "image/png" }));
     await ensureImageSaved(image);
     expect(await (await readImageBlob(image)).text()).toBe("recovered");
+});
+
+test("download remains available when a pending local save fails to write", async () => {
+    failWrite = true;
+    const image = await prepareGeneratedImage("https://images.example/no-quota.png");
+    const download = readImageBlob(image);
+    await expect(ensureImageSaved(image)).rejects.toThrow("Quota exceeded");
+    expect(await (await download).text()).toBe("original image");
+    expect(databases.get("image_files")!.has(image.storageKey!)).toBe(false);
+    expect(useImageSaveStore.getState().tasks[image.storageKey!].status).toBe("error");
+});
+
+test("download can use the persisted source without writing to local storage", async () => {
+    respond = async () => { throw new TypeError("CORS"); };
+    const image = await prepareGeneratedImage("https://images.example/download-source.png");
+    await expect(ensureImageSaved(image)).rejects.toThrow();
+    failWrite = true;
+    respond = async () => new Response(new Blob(["downloaded"], { type: "image/png" }));
+    expect(await (await readImageBlob({ storageKey: image.storageKey, url: "blob:previous-session" })).text()).toBe("downloaded");
+    expect(databases.get("image_files")!.has(image.storageKey!)).toBe(false);
+});
+
+test("download uses the original URL when local storage cannot be read", async () => {
+    failRead = true;
+    expect(await (await readImageBlob({ storageKey: "image:unavailable", url: "https://images.example/original.png" })).text()).toBe("original image");
+    expect(requests).toBe(1);
+});
+
+test("download rejects an error document returned with HTTP 200", async () => {
+    respond = async () => new Response('{"error":"expired"}', { headers: { "Content-Type": "application/json" } });
+    await expect(readImageBlob({ storageKey: "image:expired-download", url: "https://images.example/expired.png" })).rejects.toThrow();
 });
 
 test("rejects non-image 200 responses and storage failures without reporting saved", async () => {

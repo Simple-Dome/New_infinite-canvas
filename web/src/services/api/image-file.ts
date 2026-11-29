@@ -15,7 +15,8 @@ export async function fetchImageBlob(url: string, options?: { signal?: AbortSign
         controller.abort();
     }, IMAGE_DOWNLOAD_TIMEOUT_MS);
     try {
-        const response = await fetch(withLocalProxy(url), { signal: controller.signal });
+        // 不复用 <img> 以 no-cors 模式留下的缓存，避免预览能显示但文件读取被 CORS 拦截。
+        const response = await fetch(withLocalProxy(url), { signal: controller.signal, cache: "no-store" });
         if (!response.ok) throw new Error(i18n.t("imageSave.httpError", { status: response.status }));
         return await response.blob();
     } catch (error) {
