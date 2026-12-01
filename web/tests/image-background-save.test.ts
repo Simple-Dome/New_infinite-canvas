@@ -173,6 +173,56 @@ test("uses the configured local proxy for background image reads", async () => {
     expect(target).toBe("http://127.0.0.1:23210/https://images.example/proxy.png");
 });
 
+test("supplier images save and download through the same-origin route while keeping the original source", async () => {
+    const source = "https://multimodal.vibelearning.top/v1/images/content/signed.image-token?signature=a%2Fb%2B%3D&part=1&part=2";
+    let target = "";
+    respond = async (url) => {
+        target = url;
+        if (url.startsWith("https://")) throw new TypeError("MultipleAllowOriginValues");
+        return new Response(new Blob(["original bytes"], { type: "image/png" }));
+    };
+    const image = await prepareGeneratedImage(source);
+    await ensureImageSaved(image);
+    expect(target).toBe(`${import.meta.env.BASE_URL || "/"}_image/vibelearning/v1/images/content/signed.image-token?signature=a%2Fb%2B%3D&part=1&part=2`);
+    expect(image.url).toBe(source);
+    expect(databases.get("image_sources")!.get(image.storageKey!)).toBe(source);
+    expect(await (await readImageBlob(image)).text()).toBe("original bytes");
+    expect(requests).toBe(1);
+});
+
+test("supplier image forwarding works with the local proxy enabled and does not change other targets", async () => {
+    useConfigStore.setState((state) => ({ config: { ...state.config, proxyEnabled: true, proxyUrl: "http://127.0.0.1:23210" } }));
+    const targets: string[] = [];
+    respond = async (url) => { targets.push(url); return new Response(new Blob(["image"], { type: "image/png" })); };
+    await readImageBlob({ url: "https://multimodal.vibelearning.top/v1/images/content/signed.token" });
+    await readImageBlob({ url: "https://other.example/original.png" });
+    await readImageBlob({ dataUrl: "data:image/png;base64,eA==" });
+    expect(targets).toEqual([
+        `${import.meta.env.BASE_URL || "/"}_image/vibelearning/v1/images/content/signed.token`,
+        "http://127.0.0.1:23210/https://other.example/original.png",
+        "data:image/png;base64,eA==",
+    ]);
+});
+
+test("lookalikes, credentials, other protocols, ports and paths never enter the supplier route", async () => {
+    for (const source of [
+        "https://multimodal.vibelearning.top.evil.test/v1/images/content/token",
+        "https://multimodal.vibelearning.top@evil.test/v1/images/content/token",
+        "https://user:pass@multimodal.vibelearning.top/v1/images/content/token",
+        "https://multimodal.vibelearning.top:8443/v1/images/content/token",
+        "http://multimodal.vibelearning.top/v1/images/content/token",
+        "https://multimodal.vibelearning.top/v1/images/generations",
+        "https://multimodal.vibelearning.top/v1/images/content/",
+        "https://multimodal.vibelearning.top/v1/images/content/token/extra",
+        "https://multimodal.vibelearning.top/v1/images/content/token%2F..%2Fmodels",
+    ]) {
+        let target = "";
+        respond = async (url) => { target = url; return new Response(new Blob(["image"], { type: "image/png" })); };
+        await readImageBlob({ url: source });
+        expect(target).toBe(source);
+    }
+});
+
 test("keeps the original readable after its remote URL expires", async () => {
     const image = await prepareGeneratedImage("https://images.example/expires.png");
     await ensureImageSaved(image);

@@ -4,6 +4,17 @@ import { withLocalProxy } from "@/stores/use-config-store";
 // 沿用原有下载时限，不随后台保存改变请求边界。
 const IMAGE_DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 
+function imageReadUrl(value: string) {
+    try {
+        const url = new URL(value);
+        if (url.origin === "https://multimodal.vibelearning.top" && !url.username && !url.password && /^\/v1\/images\/content\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(url.pathname)) {
+            // 只改读取地址，不改节点的原始来源；同源转发无需经过本地代理。
+            return `${import.meta.env.BASE_URL || "/"}_image/vibelearning${url.pathname}${url.search}`;
+        }
+    } catch { /* data/blob 或非 URL 沿用原有读取方式。 */ }
+    return withLocalProxy(value);
+}
+
 export async function fetchImageBlob(url: string, options?: { signal?: AbortSignal }) {
     const controller = new AbortController();
     let timedOut = false;
@@ -16,7 +27,7 @@ export async function fetchImageBlob(url: string, options?: { signal?: AbortSign
     }, IMAGE_DOWNLOAD_TIMEOUT_MS);
     try {
         // 不复用 <img> 以 no-cors 模式留下的缓存，避免预览能显示但文件读取被 CORS 拦截。
-        const response = await fetch(withLocalProxy(url), { signal: controller.signal, cache: "no-store" });
+        const response = await fetch(imageReadUrl(url), { signal: controller.signal, cache: "no-store" });
         if (!response.ok) throw new Error(i18n.t("imageSave.httpError", { status: response.status }));
         return await response.blob();
     } catch (error) {
