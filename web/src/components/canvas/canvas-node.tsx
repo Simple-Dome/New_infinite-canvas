@@ -7,6 +7,7 @@ import { formatBytes } from "@/lib/image-utils";
 import { ImageSaveStatus } from "@/components/image-save-status";
 import { recordImageDimensions } from "@/stores/use-image-save-store";
 import { pickImageSource } from "@/lib/image-thumbnail";
+import { imageDisplayUrl } from "@/services/api/image-file";
 import { previewUrlFor, subscribeImagePreviews, getImagePreviewRevision } from "@/services/image-storage";
 import { getNodeDefinition } from "@/lib/canvas/node-registry";
 import { buildNodeContext } from "@/lib/canvas/plugin-node-context";
@@ -796,7 +797,7 @@ function ImageContent({
             <div className="h-full w-full overflow-hidden rounded-3xl">
                 {primaryContent ? (
                     <img
-                        src={primarySource}
+                        src={imageDisplayUrl(primarySource)}
                         alt={node.title}
                         onLoad={(event) => {
                             setFailedSource(undefined);
@@ -895,7 +896,7 @@ function ExpandedImageCard({ node, image, index, scale, onView, onSetPrimary, on
                 onView();
             }}
         >
-            {image.content ? <img src={source} alt={node.title} draggable={false} className="pointer-events-none h-full w-full select-none object-contain" style={failedSource === source ? { visibility: "hidden" } : undefined} onError={() => setFailedSource(source)} onLoad={(event) => {
+            {image.content ? <img src={imageDisplayUrl(source)} alt={node.title} draggable={false} className="pointer-events-none h-full w-full select-none object-contain" style={failedSource === source ? { visibility: "hidden" } : undefined} onError={() => setFailedSource(source)} onLoad={(event) => {
                 setFailedSource(undefined);
                 if (!image.naturalWidth) recordImageDimensions(image.storageKey, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
             }} /> : <ImageSlotStatus image={image} />}

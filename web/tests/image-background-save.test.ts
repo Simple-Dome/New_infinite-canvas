@@ -55,6 +55,7 @@ localforage.createInstance = ((options: Parameters<typeof localforage.createInst
 const storageModule = "../src/services/image-storage.ts?background-save-test";
 const { prepareGeneratedImage, ensureImageSaved, readImageBlob, resolveImageUrl, cleanupUnusedImages, deleteStoredImages } = await import(storageModule) as typeof import("../src/services/image-storage");
 const { useImageSaveStore } = await import("../src/stores/use-image-save-store");
+const { imageDisplayUrl } = await import("../src/services/api/image-file");
 const { useConfigStore } = await import("../src/stores/use-config-store");
 const { createImageFileMapper } = await import("../src/lib/canvas/canvas-image-files");
 const { CanvasNodeType } = await import("../src/types/canvas");
@@ -202,6 +203,43 @@ test("supplier image forwarding works with the local proxy enabled and does not 
         "http://127.0.0.1:23210/https://other.example/original.png",
         "data:image/png;base64,eA==",
     ]);
+});
+
+test("HTTP supplier previews and file reads share the same-origin route and retain the original source", async () => {
+    const source = "http://70.39.183.98:8088/images/2026/12/04/original-image.png?signature=a%2Fb%3D&part=1&part=2";
+    const expected = `${import.meta.env.BASE_URL || "/"}_image/mo/images/2026/12/04/original-image.png?signature=a%2Fb%3D&part=1&part=2`;
+    useConfigStore.setState((state) => ({ config: { ...state.config, proxyEnabled: true, proxyUrl: "http://127.0.0.1:23210" } }));
+    let target = "";
+    respond = async (url) => {
+        target = url;
+        if (url !== expected) throw new TypeError("Mixed Content");
+        return new Response(new Blob(["original bytes"], { type: "image/png" }));
+    };
+    const image = await prepareGeneratedImage(source);
+    await ensureImageSaved(image);
+    expect(imageDisplayUrl(source)).toBe(expected);
+    expect(target).toBe(expected);
+    expect(image.url).toBe(source);
+    expect(databases.get("image_sources")!.get(image.storageKey!)).toBe(source);
+    expect(await (await readImageBlob(image)).text()).toBe("original bytes");
+    expect(requests).toBe(1);
+});
+
+test("HTTP image forwarding never accepts another host, port, credentials, path or file type", () => {
+    for (const source of [
+        undefined, "blob:local-original", "data:image/png;base64,eA==",
+        "https://70.39.183.98:8088/images/2026/12/04/image.png",
+        "http://70.39.183.98/images/2026/12/04/image.png",
+        "http://70.39.183.98:8089/images/2026/12/04/image.png",
+        "http://70.39.183.98.evil.test:8088/images/2026/12/04/image.png",
+        "http://user:pass@70.39.183.98:8088/images/2026/12/04/image.png",
+        "http://70.39.183.98:8088@evil.test/images/2026/12/04/image.png",
+        "http://70.39.183.98:8088/v1/images/generations",
+        "http://70.39.183.98:8088/images/image.png",
+        "http://70.39.183.98:8088/images/2026/12/04/image.html",
+        "http://70.39.183.98:8088/images/2026/12/04/image.png/extra",
+        "http://70.39.183.98:8088/images/2026/12/04/image%2F..%2Fprivate.png",
+    ]) expect(imageDisplayUrl(source)).toBe(source);
 });
 
 test("lookalikes, credentials, other protocols, ports and paths never enter the supplier route", async () => {

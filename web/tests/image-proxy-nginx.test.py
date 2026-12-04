@@ -69,10 +69,30 @@ server {{
         try_files /image.png =404;
     }}
 }}
+server {{
+    listen 8088;
+    access_log off;
+    add_header Access-Control-Allow-Origin * always;
+    add_header Set-Cookie supplier=private always;
+    add_header X-Test-Uri $request_uri always;
+    add_header X-Test-Host $http_host always;
+    add_header X-Test-Authorization $http_authorization always;
+    add_header X-Test-Cookie $http_cookie always;
+    location = /images/2026/12/04/redirect.png {{ return 302 http://blocked.invalid/; }}
+    location = /images/2026/12/04/missing.png {{ return 404; }}
+    location /images/ {{
+        types {{ }}
+        default_type image/png;
+        root /fixture;
+        try_files /image.png =404;
+    }}
+}}
 """)
-        cls.start("--network-alias", HOST, "-v", f"{cls.folder}:/fixture:ro",
+        proxy_config = cls.folder / "proxy.conf"
+        proxy_config.write_text((ROOT / "nginx.conf").read_text().replace("proxy_pass http://70.39.183.98:8088", "resolver 127.0.0.11;\n        proxy_pass http://http-supplier:8088"))
+        cls.start("--network-alias", HOST, "--network-alias", "http-supplier", "-v", f"{cls.folder}:/fixture:ro",
                   "-v", f"{cls.folder / 'upstream.conf'}:/etc/nginx/conf.d/default.conf:ro")
-        cls.proxy = cls.start("-p", "127.0.0.1::3000", "-v", f"{ROOT / 'nginx.conf'}:/etc/nginx/conf.d/default.conf:ro",
+        cls.proxy = cls.start("-p", "127.0.0.1::3000", "-v", f"{proxy_config}:/etc/nginx/conf.d/default.conf:ro",
                              "-v", f"{cls.folder / 'static'}:/usr/share/nginx/html:ro",
                              "-v", f"{cls.folder / 'cert.pem'}:/etc/ssl/certs/ca-certificates.crt:ro")
         cls.port = int(run("docker", "port", cls.proxy, "3000/tcp").rsplit(":", 1)[1])
@@ -142,6 +162,34 @@ server {{
         self.assertEqual(self.request(prefix + "missing")[0], 404)
         self.assertEqual(self.request(prefix + "accel")[2], PNG)
         self.assertNotIn("synthetic-secret", run("docker", "logs", self.proxy))
+
+    def test_http_supplier_bytes_query_and_credentials(self):
+        for base in ("/", "/canvas/"):
+            path = base + "_image/mo/images/2026/12/04/original-image.png?signature=a%2Fb%3D&part=1&part=2"
+            status, headers, body = self.request(path, headers={"Authorization": "Bearer synthetic", "Cookie": "canvas=synthetic"})
+            self.assertEqual(status, 200)
+            self.assertEqual(body, PNG)
+            self.assertEqual(headers["X-Test-Uri"], path.split("/mo", 1)[1])
+            self.assertEqual(headers["X-Test-Host"], "70.39.183.98:8088")
+            for name in ("Access-Control-Allow-Origin", "Set-Cookie", "X-Test-Authorization", "X-Test-Cookie"):
+                self.assertIsNone(headers.get(name))
+            self.assertIn("sandbox", headers["Content-Security-Policy"])
+            self.assertEqual(self.request(path, "HEAD")[2], b"")
+
+    def test_http_supplier_rejects_other_paths_methods_and_redirects(self):
+        for base in ("/", "/canvas/"):
+            prefix = base + "_image/mo/"
+            for path in ("https://evil.test/image", "v1/models", "images/image.png", "images/2026/12/04/",
+                         "images/2026/12/04/image.html", "images/2026/12/04/image.png/extra",
+                         "images/2026/12/04/image%2F..%2Fprivate.png"):
+                self.assertEqual(self.request(prefix + path)[0], 404, path)
+            for method in ("POST", "PUT", "DELETE", "OPTIONS"):
+                self.assertEqual(self.request(prefix + "images/2026/12/04/image.png", method)[0], 403)
+            status, headers, _ = self.request(prefix + "images/2026/12/04/redirect.png?signature=synthetic-http-secret")
+            self.assertEqual(status, 502)
+            self.assertIsNone(headers.get("Location"))
+            self.assertEqual(self.request(prefix + "images/2026/12/04/missing.png")[0], 404)
+        self.assertNotIn("synthetic-http-secret", run("docker", "logs", self.proxy))
 
     def test_existing_spa_routes_remain_available(self):
         for path in ("/", "/canvas/", "/canvas/project-id", "/canvas/canvas/project-id", "/config.js", "/canvas/config.js"):

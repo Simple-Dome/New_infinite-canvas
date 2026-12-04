@@ -4,7 +4,21 @@ import { withLocalProxy } from "@/stores/use-config-store";
 // 沿用原有下载时限，不随后台保存改变请求边界。
 const IMAGE_DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 
+// 只转换当前供货商的 PNG 路径；原始来源仍由节点和 image_sources 保存。
+export function imageDisplayUrl(value?: string) {
+    if (!value?.startsWith("http://70.39.183.98:8088/")) return value;
+    try {
+        const url = new URL(value);
+        if (url.origin === "http://70.39.183.98:8088" && !url.username && !url.password && /^\/images\/\d{4}\/\d{2}\/\d{2}\/[A-Za-z0-9_-]+\.png$/.test(url.pathname)) {
+            return `${import.meta.env.BASE_URL || "/"}_image/mo${url.pathname}${url.search}`;
+        }
+    } catch { /* 无效地址沿用原有显示和读取方式。 */ }
+    return value;
+}
+
 function imageReadUrl(value: string) {
+    const displayUrl = imageDisplayUrl(value);
+    if (displayUrl && displayUrl !== value) return displayUrl;
     try {
         const url = new URL(value);
         if (url.origin === "https://multimodal.vibelearning.top" && !url.username && !url.password && /^\/v1\/images\/content\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(url.pathname)) {
