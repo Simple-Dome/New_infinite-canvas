@@ -1,6 +1,20 @@
 #!/bin/sh
 set -e
 
+# 图片规则和浏览器脚本来自同一版本；挂载配置损坏时拒绝静默回退。
+if [ -d /etc/infinite-canvas/image-proxy/current ]; then
+    IMAGE_PROXY_PATH=/etc/infinite-canvas/image-proxy/current
+elif [ -e /etc/infinite-canvas/image-proxy/current ] || [ -L /etc/infinite-canvas/image-proxy/current ] || [ -f /etc/infinite-canvas/image-sources.json ]; then
+    echo "图片转发配置未准备或损坏，请先运行 image-proxy.py prepare" >&2
+    exit 1
+else
+    IMAGE_PROXY_PATH=/opt/infinite-canvas/image-proxy
+fi
+for file in http.conf server.conf image-proxy.js; do
+    test -f "$IMAGE_PROXY_PATH/$file" || exit 1
+done
+ln -sfn "$IMAGE_PROXY_PATH" /etc/nginx/image-proxy
+
 # Executed automatically by the official nginx image entrypoint through /docker-entrypoint.d/*.sh before nginx starts.
 # A mounted config directory can be edited on the server; page refreshes read its current file.
 CONFIG_PATH=/usr/share/nginx/html/config.js

@@ -15,6 +15,7 @@
 
 ## Development and Data
 
+- [Runtime image-source configuration](../runtime-config/README.md#图片来源转发): fixed supplier rules, first installation, configuration-only updates and rollback.
 - [Standalone Canvas Control MCP](../canvas-agent/README.md#独立画布控制-mcp): local stdio entry, website root, authorization, tool boundaries, and release prerequisites.
 
 - [Local Development](/docs/development/local-development)

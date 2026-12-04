@@ -69,9 +69,27 @@ function localPluginsManifest(): Plugin {
     };
 }
 
+// 静态/开发入口使用生成的默认规则，容器由活动 Nginx 配置提供同名脚本。
+function imageProxyConfig(): Plugin {
+    const source = () => readFileSync(resolve(webDir, "../runtime-config/image-proxy-defaults/image-proxy.js"), "utf8");
+    return {
+        name: "image-proxy-config",
+        configureServer(server) {
+            server.middlewares.use(`${appBase}image-proxy.js`, (_req, res) => {
+                res.setHeader("Content-Type", "application/javascript");
+                res.setHeader("Cache-Control", "no-store");
+                res.end(source());
+            });
+        },
+        generateBundle() {
+            this.emitFile({ type: "asset", fileName: "image-proxy.js", source: source() });
+        },
+    };
+}
+
 export default defineConfig({
     base: appBase,
-    plugins: [react(), appBranding(), localPluginsManifest()],
+    plugins: [react(), appBranding(), localPluginsManifest(), imageProxyConfig()],
     resolve: {
         alias: {
             "@": resolve(webDir, "src"),

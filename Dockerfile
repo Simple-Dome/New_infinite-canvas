@@ -20,6 +20,7 @@ ARG VITE_DOCS_URL=
 ENV VITE_DOCS_URL=${VITE_DOCS_URL}
 COPY VERSION /app/VERSION
 COPY CHANGELOG.md /app/CHANGELOG.md
+COPY runtime-config/image-proxy-defaults /app/runtime-config/image-proxy-defaults
 COPY web ./
 RUN bun run build
 
@@ -28,6 +29,7 @@ FROM nginx:1.27-alpine
 
 COPY --from=web-build /app/web/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY runtime-config/image-proxy-defaults /opt/infinite-canvas/image-proxy
 COPY web/docker-entrypoint.sh /docker-entrypoint.d/40-runtime-config.sh
 RUN chmod +x /docker-entrypoint.d/40-runtime-config.sh
 

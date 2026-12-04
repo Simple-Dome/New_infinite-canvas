@@ -1,7 +1,10 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import localforage from "localforage";
+import { readFileSync } from "node:fs";
 
 const originals = Object.fromEntries(["localStorage", "window", "Image", "fetch", "createImageBitmap"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+const defaultImageProxy = JSON.parse(readFileSync(new URL("../../runtime-config/image-proxy-defaults/image-proxy.js", import.meta.url), "utf8").replace(/^window\.__IMAGE_PROXY_CONFIG__ = /, "").trim().replace(/;$/, ""));
+const proxyRoute = (id: string) => defaultImageProxy.rules.find((rule: { route: string }) => rule.route.endsWith(`/${id}`)).route;
 const originalCreateInstance = localforage.createInstance;
 const createObjectURL = URL.createObjectURL;
 const revokeObjectURL = URL.revokeObjectURL;
@@ -62,6 +65,7 @@ const { CanvasNodeType } = await import("../src/types/canvas");
 type CanvasNodeData = import("../src/types/canvas").CanvasNodeData;
 
 beforeEach(() => {
+    window.__IMAGE_PROXY_CONFIG__ = structuredClone(defaultImageProxy);
     requests = 0;
     failWrite = false;
     failRead = false;
@@ -184,7 +188,7 @@ test("supplier images save and download through the same-origin route while keep
     };
     const image = await prepareGeneratedImage(source);
     await ensureImageSaved(image);
-    expect(target).toBe(`${import.meta.env.BASE_URL || "/"}_image/vibelearning/v1/images/content/signed.image-token?signature=a%2Fb%2B%3D&part=1&part=2`);
+    expect(target).toBe(`${import.meta.env.BASE_URL || "/"}${proxyRoute("vibelearning")}/v1/images/content/signed.image-token?signature=a%2Fb%2B%3D&part=1&part=2`);
     expect(image.url).toBe(source);
     expect(databases.get("image_sources")!.get(image.storageKey!)).toBe(source);
     expect(await (await readImageBlob(image)).text()).toBe("original bytes");
@@ -199,7 +203,7 @@ test("supplier image forwarding works with the local proxy enabled and does not 
     await readImageBlob({ url: "https://other.example/original.png" });
     await readImageBlob({ dataUrl: "data:image/png;base64,eA==" });
     expect(targets).toEqual([
-        `${import.meta.env.BASE_URL || "/"}_image/vibelearning/v1/images/content/signed.token`,
+        `${import.meta.env.BASE_URL || "/"}${proxyRoute("vibelearning")}/v1/images/content/signed.token`,
         "http://127.0.0.1:23210/https://other.example/original.png",
         "data:image/png;base64,eA==",
     ]);
@@ -207,7 +211,7 @@ test("supplier image forwarding works with the local proxy enabled and does not 
 
 test("HTTP supplier previews and file reads share the same-origin route and retain the original source", async () => {
     const source = "http://70.39.183.98:8088/images/2026/12/04/original-image.png?signature=a%2Fb%3D&part=1&part=2";
-    const expected = `${import.meta.env.BASE_URL || "/"}_image/mo/images/2026/12/04/original-image.png?signature=a%2Fb%3D&part=1&part=2`;
+    const expected = `${import.meta.env.BASE_URL || "/"}${proxyRoute("mo")}/images/2026/12/04/original-image.png?signature=a%2Fb%3D&part=1&part=2`;
     useConfigStore.setState((state) => ({ config: { ...state.config, proxyEnabled: true, proxyUrl: "http://127.0.0.1:23210" } }));
     let target = "";
     respond = async (url) => {
@@ -240,6 +244,35 @@ test("HTTP image forwarding never accepts another host, port, credentials, path 
         "http://70.39.183.98:8088/images/2026/12/04/image.png/extra",
         "http://70.39.183.98:8088/images/2026/12/04/image%2F..%2Fprivate.png",
     ]) expect(imageDisplayUrl(source)).toBe(source);
+});
+
+test("runtime rule changes origin/path and controls preview forwarding without changing other sources", async () => {
+    window.__IMAGE_PROXY_CONFIG__ = { revision: "changed", rules: [{ origin: "http://changed.example:8080", pattern: "^/results/[A-Za-z0-9_-]+[.]png$", route: "_image/changed/cat", preview: true }] };
+    const source = "http://changed.example:8080/results/result.png?signature=a%2Fb%3D";
+    const expected = `${import.meta.env.BASE_URL || "/"}_image/changed/cat/results/result.png?signature=a%2Fb%3D`;
+    let target = "";
+    respond = async (url) => { target = url; return new Response(new Blob(["changed"], { type: "image/png" })); };
+    expect(imageDisplayUrl(source)).toBe(expected);
+    await readImageBlob({ url: source });
+    expect(target).toBe(expected);
+    expect(imageDisplayUrl("http://70.39.183.98:8088/images/2026/12/04/original.png")).toBe("http://70.39.183.98:8088/images/2026/12/04/original.png");
+    window.__IMAGE_PROXY_CONFIG__.rules[0].preview = false;
+    expect(imageDisplayUrl(source)).toBe(source);
+    await readImageBlob({ url: source });
+    expect(target).toBe(expected);
+    window.__IMAGE_PROXY_CONFIG__.rules = [];
+    await readImageBlob({ url: source });
+    expect(target).toBe(source);
+});
+
+test("missing runtime rules do not enable a fallback proxy", async () => {
+    delete window.__IMAGE_PROXY_CONFIG__;
+    const source = "http://70.39.183.98:8088/images/2026/12/04/original.png";
+    let target = "";
+    respond = async (url) => { target = url; return new Response(new Blob(["original"], { type: "image/png" })); };
+    expect(imageDisplayUrl(source)).toBe(source);
+    await readImageBlob({ url: source });
+    expect(target).toBe(source);
 });
 
 test("lookalikes, credentials, other protocols, ports and paths never enter the supplier route", async () => {

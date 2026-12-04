@@ -4,28 +4,36 @@ import { withLocalProxy } from "@/stores/use-config-store";
 // 沿用原有下载时限，不随后台保存改变请求边界。
 const IMAGE_DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 
-// 只转换当前供货商的 PNG 路径；原始来源仍由节点和 image_sources 保存。
-export function imageDisplayUrl(value?: string) {
-    if (!value?.startsWith("http://70.39.183.98:8088/")) return value;
+type ImageProxyRule = { origin: string; pattern: string; route: string; preview: boolean };
+
+declare global {
+    interface Window {
+        __IMAGE_PROXY_CONFIG__?: { revision: string; rules: ImageProxyRule[] };
+    }
+}
+
+// 规则由同一份管理员配置生成，页面刷新后读取；不改节点保存的原始来源。
+function configuredImageUrl(value: string | undefined, preview: boolean) {
+    if (!value || !/^https?:\/\//i.test(value)) return value;
     try {
         const url = new URL(value);
-        if (url.origin === "http://70.39.183.98:8088" && !url.username && !url.password && /^\/images\/\d{4}\/\d{2}\/\d{2}\/[A-Za-z0-9_-]+\.png$/.test(url.pathname)) {
-            return `${import.meta.env.BASE_URL || "/"}_image/mo${url.pathname}${url.search}`;
+        if (url.username || url.password) return value;
+        for (const rule of window.__IMAGE_PROXY_CONFIG__?.rules || []) {
+            if (url.origin === rule.origin && (!preview || rule.preview) && new RegExp(rule.pattern).test(url.pathname)) {
+                return `${import.meta.env.BASE_URL || "/"}${rule.route}${url.pathname}${url.search}`;
+            }
         }
     } catch { /* 无效地址沿用原有显示和读取方式。 */ }
     return value;
 }
 
+export function imageDisplayUrl(value?: string) {
+    return configuredImageUrl(value, true);
+}
+
 function imageReadUrl(value: string) {
-    const displayUrl = imageDisplayUrl(value);
-    if (displayUrl && displayUrl !== value) return displayUrl;
-    try {
-        const url = new URL(value);
-        if (url.origin === "https://multimodal.vibelearning.top" && !url.username && !url.password && /^\/v1\/images\/content\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(url.pathname)) {
-            // 只改读取地址，不改节点的原始来源；同源转发无需经过本地代理。
-            return `${import.meta.env.BASE_URL || "/"}_image/vibelearning${url.pathname}${url.search}`;
-        }
-    } catch { /* data/blob 或非 URL 沿用原有读取方式。 */ }
+    const configured = configuredImageUrl(value, false);
+    if (configured && configured !== value) return configured;
     return withLocalProxy(value);
 }
 

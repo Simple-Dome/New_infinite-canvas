@@ -1,0 +1,18 @@
+{
+  "sources": [
+    {
+      "id": "vibelearning",
+      "enabled": true,
+      "origin": "https://multimodal.vibelearning.top",
+      "path": "/v1/images/content/{token}",
+      "preview": false
+    },
+    {
+      "id": "mo",
+      "enabled": true,
+      "origin": "http://70.39.183.98:8088",
+      "path": "/images/{year}/{month}/{day}/{file}.png",
+      "preview": true
+    }
+  ]
+}
