@@ -119,7 +119,7 @@ function ProtocolVideoSettings({ config, onConfigChange, theme, showTitle, class
             <div className={className} style={{ color: theme.node.text }} onMouseDown={(event) => event.stopPropagation()}>
                 {showTitle ? <div className="text-lg font-semibold">{protocol === "grok" ? "Grok" : "MiniMax"} 视频设置</div> : null}
                 {protocol === "minimax" ? <SettingGroup title="工作流" color={theme.node.muted}>
-                    <Select className="w-full" value={workflow} options={settings.workflows.map((value) => ({ value, label: workflowLabels[value] }))} onChange={(value) => onConfigChange("videoWorkflow", value)} />
+                    <Select className="w-full" getPopupContainer={(trigger) => trigger.parentElement!} value={workflow} options={settings.workflows.map((value) => ({ value, label: workflowLabels[value] }))} onChange={(value) => onConfigChange("videoWorkflow", value)} />
                     <p className="text-xs leading-5" style={{ color: theme.node.muted }}>{workflow.endsWith("fl2v") ? "需要 1～2 张图片，按顺序作为首帧、尾帧；不支持视频和音频参考。" : workflow === "text-to-video" ? "仅使用提示词，不支持参考素材。" : "参考素材可选，最多 9 张图片、3 个视频、3 个音频。"}{workflow === "cf-mj" ? "此工作流的具体素材要求未在文档中说明，请以上游实际规则为准。" : ""}</p>
                 </SettingGroup> : <p className="text-xs leading-5" style={{ color: theme.node.muted }}>支持文生视频或单张图片首帧；图生视频可不填提示词，比例跟随首帧，下方比例设置不生效。不支持尾帧或其他参考素材。</p>}
                 <SettingGroup title="清晰度" color={theme.node.muted}>
