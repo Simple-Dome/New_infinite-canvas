@@ -20,7 +20,7 @@ const snapshotSchema = z.object({
 
 /** 每个 MCP 进程独占桥接、随机凭据和授权，不读写旧 Agent 配置或对话。 */
 export async function startControlBridge() {
-    const site = new URL(process.env.CANVAS_CONTROL_SITE_URL || "https://image.cherryai.cn/");
+    const site = new URL(process.env.CANVAS_CONTROL_SITE_URL || "https://image.cherryai.cc/");
     if (site.username || site.password || site.search || site.hash || (site.protocol !== "https:" && !(site.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(site.hostname)))) throw new Error("画布地址须为 HTTPS，或本机开发 HTTP 地址，且不能包含凭据、查询参数和片段");
     if (!site.pathname.endsWith("/")) site.pathname += "/";
     const session = new CanvasSession();

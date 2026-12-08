@@ -4,7 +4,7 @@
 
 ## 独立画布控制 MCP
 
-新增 `mcp --control` 模式：外部 AI 客户端通过本地 MCP 控制网页，MCP 和本机 HTTP 桥接在同一进程运行，不初始化网页内置 AI 对话、历史或 Skill。默认打开 `https://image.cherryai.cn/`，网站须先部署包含控制连接功能的前端。
+新增 `mcp --control` 模式：外部 AI 客户端通过本地 MCP 控制网页，MCP 和本机 HTTP 桥接在同一进程运行，不初始化网页内置 AI 对话、历史或 Skill。默认打开 `https://image.cherryai.cc/`，网站须先部署包含控制连接功能的前端。
 
 本发行版使用组织包名 `@cherryai/canvas-agent`，保留上游 MIT 许可与版权声明。控制模式在客户端中的启动配置如下：
 
@@ -15,7 +15,10 @@
   "mcpServers": {
     "cherry-canvas": {
       "command": "npx",
-      "args": ["-y", "@cherryai/canvas-agent@0.6.0", "mcp", "--control"]
+      "args": ["-y", "@cherryai/canvas-agent@0.6.0", "mcp", "--control"],
+      "env": {
+        "CANVAS_CONTROL_SITE_URL": "https://image.cherryai.cc/"
+      }
     }
   }
 }
@@ -42,7 +45,7 @@
 }
 ```
 
-若网站发布在子路径，设置完整站点根路径，例如 `https://image.cherryai.cn/canvas/`。该地址由用户的 MCP 启动配置指定，AI 工具不能传入任意域名。HTTPS 线上站点访问本机服务需要浏览器的本地网络权限；拒绝或撤销权限后应在网页重新连接。
+若网站发布在子路径，设置完整站点根路径，例如 `https://image.cherryai.cc/canvas/`。该地址由用户的 MCP 启动配置指定，AI 工具不能传入任意域名。HTTPS 线上站点访问本机服务需要浏览器的本地网络权限；拒绝或撤销权限后应在网页重新连接。
 
 首版支持画布节点、连线、选区、视口及生成，不开放工作台、素材库、全站配置和内置对话附件。`canvas_export_snapshot` 是结构化信息，不能当作截图；图片内容不返回给 AI，长文本沿用原有摘要阈值并通过 `truncatedFields` 标记。编辑回执表示已应用到页面，不表示本地已经落盘。断开控制不会取消已经提交的生成。
 
