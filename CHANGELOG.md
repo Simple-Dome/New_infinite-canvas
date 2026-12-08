@@ -26,7 +26,7 @@
 
 + [新增] 模型 API 支持通过 `VITE_API_ALLOWED_ORIGINS` 配置三站白名单，非白名单请求发送前返回 400 应用错误并提示“请输入对应的域名”。
 
-+ [调整] 画布本地发布统一默认使用 `origin/main` 最新提交，以 `newapi` 上的 `image.cherryai.cc` 为统一入口，指定版本与旧站点按明确选择执行。
++ [调整] 画布本地发布统一默认使用 `origin/main` 最新提交，以 `newapi` 上独立蓝绿部署并启用 HTTPS 的 `image.cherryai.cc` 根路径为统一入口，本次文档路径由站点 Nginx 返回 404；指定版本与旧站点按明确选择执行。
 
 + [调整] Canvas Agent 发行配置改用 `@cherryai/canvas-agent` 组织包名，同步安装指令并保留上游 MIT 许可。
 

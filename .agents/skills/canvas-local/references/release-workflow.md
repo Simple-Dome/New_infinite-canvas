@@ -2,7 +2,7 @@
 
 本文件是执行说明。创建或审阅 skill 时不运行发布命令；下面的值必须由本次任务和现场发现产生，不能把示例直接当成目标。
 
-普通发布默认是 `origin/main` → `image.cherryai.cc` → `newapi`，`SITE_KEY=image-cherryai-cc`。`VITE_FIXED_API_BASE_URL` 留空，`VITE_API_ALLOWED_ORIGINS=https://artworkers.online,https://tovyn.xyz,https://gptch.cloud`。先完善访问路径和文档地址；不能把旧站的 `/canvas/` 或单一固定 API 假定为新站要求。旧站点仅按用户明确指定处理。
+普通发布默认是 `origin/main` → `image.cherryai.cc` → `newapi`，`SITE_KEY=image-cherryai-cc`，`VITE_BASE=/`。`VITE_FIXED_API_BASE_URL` 留空，`VITE_API_ALLOWED_ORIGINS=https://artworkers.online,https://tovyn.xyz,https://gptch.cloud`。`VITE_DOCS_URL=https://image.cherryai.cc/docs`，本次不提供文档，由本站 Nginx 对 `/docs` 和 `/docs/` 子路径明确返回 HTTP 404。旧站点仅按用户明确指定处理。
 
 ## 1. 任务与源码
 
@@ -48,6 +48,8 @@ fetch 或 SHA 解析失败就停止，不能使用过期引用。记录 `SOURCE_
 - 从生成的 HTML/JS 中验证最终 API 和文档地址，不能以 Docker 命令出现参数或源码存在变量名代替构建结果证据。
 
 不要只检查构建命令里出现了某个变量。必须确认 Dockerfile 将变量传入构建进程、Vite 读取相同变量名，并从生成的 HTML/JS 中验证最终值。
+
+统一入口的文档 404 是明确配置的预期行为，不套用历史文档候选必须返回正常页面的门槛。站点 Nginx 使用 `location = /docs { return 404; }` 和 `location ^~ /docs/ { return 404; }`；本机在精确静态镜像前启动隔离边缘代理，验证入口和子路径的实际 HTTP 状态均为 404，同时正常画布路由和资源仍可访问。通用镜像的 SPA 回退页面不算文档 404 验收通过。
 
 ## 3. 本机 Docker 构建
 
