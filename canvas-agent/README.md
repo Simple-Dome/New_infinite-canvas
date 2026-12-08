@@ -26,6 +26,16 @@
 
 也可以在本地构建后配置 `node /本机绝对路径/canvas-agent/dist/index.js mcp --control`。源码开发入口是 `npm run dev:control`；stdio 模式的标准输出只供 MCP 协议使用，日志写入标准错误流。
 
+### 让 AI 协助安装
+
+提供独立的 [install-canvas-mcp 安装 Skill](../.agents/skills/install-canvas-mcp/SKILL.md)，覆盖 Windows、macOS、Linux，以及 Codex、Claude Code 和其他支持本地 stdio 的 MCP 客户端。把整个 Skill 目录（含 `references/`）或其压缩包交给能够访问本机终端的 AI，发送：
+
+在线获取：[下载完整 Skill](https://image.cherryai.cc/mcp-skill)；AI 可直接读取 [SKILL.md](https://image.cherryai.cc/mcp-skill/SKILL.md) 及其中相对链接的引用文件。
+
+> 请按照 install-canvas-mcp Skill 检测我的系统和 Node.js，将画布控制 MCP 安装到我使用的 AI 客户端，连接 https://image.cherryai.cc/，保留其他 MCP 配置，并验证连接状态。
+
+Skill 会区分配置完成、MCP 握手成功和网页已授权。安装完成后仍由用户在画布顶部授权目标画布；Windows/Linux 及各客户端的真实操作流程需分别验收。
+
 使用流程：
 
 1. AI 调用 `canvas_open`，默认进入画布列表供用户选择；传入 `mode=new` 可以新建画布。

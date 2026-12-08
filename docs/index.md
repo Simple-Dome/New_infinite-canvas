@@ -17,6 +17,7 @@
 
 - [Runtime image-source configuration](../runtime-config/README.md#图片来源转发): fixed supplier rules, first installation, configuration-only updates and rollback.
 - [Standalone Canvas Control MCP](../canvas-agent/README.md#独立画布控制-mcp): local stdio entry, website root, authorization, tool boundaries, and release prerequisites.
+- [Canvas MCP Installation Skill](../.agents/skills/install-canvas-mcp/SKILL.md): portable Windows/macOS/Linux installation workflow with Codex, Claude Code, and generic local stdio configuration; [public Skill](https://image.cherryai.cc/mcp-skill/SKILL.md) and [archive](https://image.cherryai.cc/mcp-skill).
 
 - [Local Development](/docs/development/local-development)
 - [Canvas Data Structure](/docs/development/canvas-data-structure)

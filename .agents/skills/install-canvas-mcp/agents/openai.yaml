@@ -1,0 +1,4 @@
+interface:
+  display_name: "安装画布控制 MCP"
+  short_description: "帮助 Windows、macOS 和 Linux 用户安装并验证画布控制 MCP"
+  default_prompt: "请使用 $install-canvas-mcp 检测我的系统并安装连接 image.cherryai.cc 的画布控制 MCP。"
